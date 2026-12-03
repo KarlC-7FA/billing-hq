@@ -16,6 +16,11 @@ const F = {
   billingDate: "af0eae85-972e-4341-9b4e-e290ebba08a3",
 };
 const APPROVAL = /\b(proceed|approv|good to (offboard|go|cancel)|go ahead|ok(ay)? to (cancel|refund|process))/i;
+// A short instruction, not a question and not a pasted email thread
+const isApproval = (text: string) => {
+  const t = (text || "").trim();
+  return t.length > 0 && t.length <= 300 && !t.includes("?") && !/^(hello|hi|dear)\b[^@]*$/im.test(t.split("\n")[0]) && APPROVAL.test(t);
+};
 
 async function cu(path: string): Promise<any> {
   const token = process.env.CLICKUP_TOKEN;
@@ -153,26 +158,28 @@ async function syncTask(t: any, status: any) {
 
   // Approvals found in comments (who said proceed / approved / good to offboard)
   const approvals = comments
-    .filter((c) => c.user && c.user.id !== -1 && APPROVAL.test(c.comment_text || ""))
+    .filter((c) => c.user && c.user.id !== -1 && isApproval(c.comment_text))
     .sort((a, b) => Number(a.date) - Number(b.date));
   const approvers = [...new Set(approvals.map((c) => who(c.user)))].filter(Boolean).join(", ") || null;
 
   // Status changes
-  for (const s of (status?.status_history || []) as any[]) {
+  for (const raw of (status?.status_history || []) as any[]) {
+    // The API nests the start time: { total_time: { by_minute, since } }
+    const s = { ...raw, since: raw.since ?? raw.total_time?.since };
     if (!s.since || s.type === "open" && Number(s.since) - Number(t.date_created) < 120000) continue;
     const name = String(s.status);
-    const isApproval = /proceed/i.test(name);
+    const isApprovalStatus = /proceed/i.test(name);
     const isClosed = s.type === "closed";
     const checkDoers = isClosed ? checklistDoers(t) : null;
     rows.push({
       ...base, event_id: `CLICKUP-${t.id}-status-${name.replace(/\W+/g, "_")}-${s.since}`, occurred_at: iso(s.since),
-      event_type: isApproval ? (/cancel/i.test(name) ? "Cancellation approved" : "Status change") : "Status change",
+      event_type: isApprovalStatus ? (/cancel/i.test(name) ? "Cancellation approved" : "Status change") : "Status change",
       description: isClosed ? `Billing Tracker task closed (${reqLabel})` : `Billing Tracker status → ${name}`,
       requested_by: null,
-      approved_by: isApproval ? approvers : null,
+      approved_by: isApprovalStatus ? approvers : null,
       executed_by: isClosed ? checkDoers : null,
       related_ids: related,
-      notes: isApproval && !approvers ? "Approver not named in comments" : isClosed && !checkDoers ? "No completed checklist items show who executed" : null,
+      notes: isApprovalStatus && !approvers ? "Approver not named in comments" : isClosed && !checkDoers ? "No completed checklist items show who executed" : null,
     });
   }
 
@@ -180,7 +187,7 @@ async function syncTask(t: any, status: any) {
   for (const c of comments) {
     if (!c.comment_text?.trim()) continue;
     const bot = c.user?.id === -1;
-    const approval = !bot && APPROVAL.test(c.comment_text);
+    const approval = !bot && isApproval(c.comment_text);
     rows.push({
       ...base, event_id: `CLICKUP-comment-${c.id}`, occurred_at: iso(c.date), event_type: "Note",
       description: trunc(`${who(c.user)}: ${c.comment_text}`, 600),
