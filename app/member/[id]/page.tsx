@@ -92,7 +92,7 @@ export default async function MemberPage({
           <thead>
             <tr>
               <th>Occurred (ET)</th><th>Event</th><th>Description</th><th className="num">Amount</th>
-              <th>Requested by</th><th>Approved by</th><th>Executed by</th><th>Source</th><th>Related IDs</th>
+              <th>Requested</th><th>Approved</th><th>Executed</th><th>Source</th><th>Related IDs</th>
             </tr>
           </thead>
           <tbody>
@@ -100,13 +100,13 @@ export default async function MemberPage({
               <tr key={e.event_id}>
                 <td className="when">{fmtET(e.occurred_at)}</td>
                 <td><span className={`tag ${TYPE_CLASS[e.event_type] || ""}`}>{e.event_type}</span></td>
-                <td>{e.description}{e.notes && <div className="flag">⚑ {e.notes}</div>}</td>
+                <td className="desc">{e.description}{e.notes && <div className="flag">⚑ {e.notes}</div>}</td>
                 <td className="num">{e.event_type === "Refund" && e.amount != null ? `−${fmtMoney(e.amount)}` : fmtMoney(e.amount)}</td>
                 <td>{e.requested_by || <span className="muted">—</span>}</td>
                 <td>{e.approved_by || <span className="muted">—</span>}</td>
                 <td>{e.executed_by || <span className="muted">—</span>}</td>
-                <td>{e.source_record ? <a href={e.source_record} target="_blank" rel="noreferrer">{e.source} ↗</a> : e.source}</td>
-                <td className="sub">{e.related_ids}</td>
+                <td className="src">{e.source_record ? <a href={e.source_record} target="_blank" rel="noreferrer">{e.source} ↗</a> : e.source}</td>
+                <td className="ids">{e.related_ids}</td>
               </tr>
             ))}
             {!events.length && <tr><td colSpan={9} className="empty">No events loaded yet for this member.</td></tr>}
