@@ -82,9 +82,14 @@ function taskEmail(t: any): string | null {
   return m ? m[0].toLowerCase() : null;
 }
 // "5097 - Nicholas White", "5115 - LPC - Hartford Matthews", "5099 - Austin Benoit - AP", "Jason Carruthers"
+// Older format: "Andrew Engel - Ticket 1307"
 function parseName(name: string): { ticket: string | null; person: string } {
-  const parts = name.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
-  const ticket = /^\d{3,6}$/.test(parts[0] || "") ? parts.shift()! : null;
+  let ticket: string | null = null;
+  const tk = name.match(/\b(?:ticket|tkt)\s*#?\s*(\d{3,6})\b/i);
+  if (tk) { ticket = tk[1]; name = name.replace(tk[0], ""); }
+  const parts = name.split(/\s+-\s+|\s+-$|^-\s+/).map((p) => p.trim()).filter(Boolean);
+  if (!ticket && /^\d{3,6}$/.test(parts[0] || "")) ticket = parts.shift()!;
+  else if (/^\d{3,6}$/.test(parts[0] || "")) parts.shift();
   const person = parts.filter((p) => !/^(lpc|ap|orss|c2u|titan|elite|accelerate)$/i.test(p)).join(" ").replace(/\(.*?\)/g, "").trim();
   return { ticket, person };
 }
@@ -112,6 +117,11 @@ async function syncTask(t: any, status: any) {
   else {
     const n = norm(fieldText(t, F.memberName) || person);
     if (n && idx.byName.has(n)) { member = idx.byName.get(n); matchedBy = "name"; }
+  }
+  if (!member && ticket) {
+    // Freshdesk ticket number in the task name → the member that ticket belongs to
+    const { data } = await db().from("events").select("stripe_customer_id, member_name").eq("event_id", `FRESHDESK-${ticket}-opened`).maybeSingle();
+    if (data) { member = { stripe_customer_id: data.stripe_customer_id, member_name: data.member_name, email: null }; matchedBy = "ticket"; }
   }
   const req = fieldText(t, F.billingRequest), taskType = fieldText(t, F.taskType);
 
@@ -206,7 +216,7 @@ export async function runClickUpSync(opts: { budgetMs: number; fromScratch?: boo
   const queryFrom = cursor; // fixed for this run so page numbers stay consistent
 
   outer: for (let page = 0; page < 200; page++) {
-    const r = await cu(`/list/${LIST_ID}/task?archived=false&include_closed=true&subtasks=true&include_markdown_description=true&order_by=updated&reverse=true&date_updated_gt=${queryFrom}&page=${page}`);
+    const r = await cu(`/list/${LIST_ID}/task?archived=false&include_closed=true&subtasks=false&include_markdown_description=true&order_by=updated&reverse=true&date_updated_gt=${queryFrom}&page=${page}`);
     const tasks: any[] = r.tasks || [];
     if (!tasks.length) { done = true; break; }
     const ids = tasks.map((t) => t.id);
