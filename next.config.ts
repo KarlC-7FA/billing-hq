@@ -1,4 +1,3 @@
 import type { NextConfig } from "next";
-const nextConfig: NextConfig = {
-  outputFileTracingIncludes: { "/api/sync/airtable": ["./data/**"] },};
+const nextConfig: NextConfig = {};
 export default nextConfig;
