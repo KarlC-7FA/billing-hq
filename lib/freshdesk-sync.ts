@@ -16,6 +16,11 @@ async function fd(path: string): Promise<any> {
       continue;
     }
     if (res.status === 404) return null;
+    if (res.status === 400) {
+      const body = await res.text();
+      if (/no contact/i.test(body)) return []; // email not in Freshdesk: no tickets
+      throw new Error(`Freshdesk 400 on ${path.split("?")[0]}: ${body.slice(0, 200)}`);
+    }
     if (!res.ok) throw new Error(`Freshdesk ${res.status} on ${path.split("?")[0]}: ${(await res.text()).slice(0, 200)}`);
     return res.json();
   }
@@ -39,14 +44,18 @@ async function agents(): Promise<Map<number, string>> {
   return agentNames;
 }
 
-type M = { stripe_customer_id: string; member_name: string; email: string | null };
+type M = { stripe_customer_id: string; member_name: string; email: string | null; freshdesk_synced_at?: string | null; freshdesk_sync_error?: string | null };
 
 async function syncMember(m: M): Promise<number> {
   if (!m.email) return 0;
   const names = await agents();
   const tickets: any[] = [];
+  // After the first full load, only tickets changed since the last sync (with a 2-day overlap)
+  const since = m.freshdesk_synced_at && !m.freshdesk_sync_error
+    ? new Date(new Date(m.freshdesk_synced_at).getTime() - 2 * 86400000).toISOString().replace(/\.\d{3}Z$/, "Z")
+    : "2015-01-01T00:00:00Z";
   for (let page = 1; page <= 10; page++) {
-    const batch = await fd(`/tickets?email=${encodeURIComponent(m.email)}&updated_since=2015-01-01T00:00:00Z&include=stats&per_page=100&page=${page}`);
+    const batch = await fd(`/tickets?email=${encodeURIComponent(m.email)}&updated_since=${since}&include=stats&per_page=100&page=${page}`);
     if (!batch?.length) break;
     tickets.push(...batch);
     if (batch.length < 100) break;
@@ -99,7 +108,7 @@ export async function runFreshdeskSync(opts: { budgetMs: number; onlyCustomer?: 
   const started = Date.now();
   agentNames = null;
   const { data: run } = await db().from("sync_runs").insert({ source: "Freshdesk" }).select("id").single();
-  let q = db().from("members").select("stripe_customer_id, member_name, email").is("exclude_reason", null);
+  let q = db().from("members").select("stripe_customer_id, member_name, email, freshdesk_synced_at, freshdesk_sync_error").is("exclude_reason", null);
   if (opts.onlyCustomer) q = q.eq("stripe_customer_id", opts.onlyCustomer);
   else q = q.or(`freshdesk_synced_at.is.null,freshdesk_synced_at.lt.${new Date(started - 12 * 3600 * 1000).toISOString()}`);
   const { data, error } = await q.order("freshdesk_synced_at", { ascending: true, nullsFirst: true }).limit(1000);

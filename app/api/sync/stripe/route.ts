@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
   const only = req.nextUrl.searchParams.get("customer") || undefined;
   try {
-    const result = await runStripeSync({ budgetMs: 240_000, onlyCustomer: only, concurrency: 4 });
+    const result = await runStripeSync({ budgetMs: 180_000, onlyCustomer: only, concurrency: 4 });
     return NextResponse.json(result);
   } catch (e: any) {
     return NextResponse.json({ error: String(e?.message || e) }, { status: 500 });
