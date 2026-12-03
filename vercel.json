@@ -1,0 +1,4 @@
+{
+  "regions": ["syd1"],
+  "crons": [{ "path": "/api/sync/stripe", "schedule": "0 19 * * *" }]
+}
