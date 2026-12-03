@@ -14,10 +14,6 @@
     {
       "path": "/api/sync/freshdesk",
       "schedule": "20 19 * * *"
-    },
-    {
-      "path": "/api/sync/clickup?rerun=1",
-      "schedule": "*/5 19 3 12 *"
     }
   ]
 }
