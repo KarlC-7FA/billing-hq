@@ -13,10 +13,29 @@ const TYPE_CLASS: Record<string, string> = {
   "Cancellation processed": "red",
   "Cancellation request": "warn",
   "Cancellation approved": "warn",
+  "Ticket opened": "info",
+  "Ticket closed": "",
+  "Email sent": "",
+  "Member reply": "info",
   Pause: "warn",
   Resume: "info",
   C2U: "info",
 };
+
+// Where each event came from: the tool's own site icon, its name and a colour for the ladder node
+const SOURCES: Record<string, { domain: string; color: string; open: string }> = {
+  Stripe: { domain: "stripe.com", color: "#635bff", open: "Open in Stripe" },
+  ClickUp: { domain: "clickup.com", color: "#7b68ee", open: "Open in ClickUp" },
+  Freshdesk: { domain: "freshdesk.com", color: "#25c16f", open: "Open in Freshdesk" },
+  Slack: { domain: "slack.com", color: "#e01e5a", open: "Open in Slack" },
+  "Billing Recon": { domain: "sheets.google.com", color: "#0f9d58", open: "Open Billing Recon" },
+  "Cancellation Tracking": { domain: "sheets.google.com", color: "#0f9d58", open: "Open Cancellation Tracking" },
+  Airtable: { domain: "airtable.com", color: "#fcb400", open: "Open in Airtable" },
+};
+const icon = (source: string) => `https://www.google.com/s2/favicons?domain=${SOURCES[source]?.domain || "example.com"}&sz=64`;
+
+const monthKey = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", year: "numeric" });
 
 export default async function MemberPage({
   params,
@@ -26,14 +45,14 @@ export default async function MemberPage({
   searchParams: Promise<{ order?: string; type?: string; src?: string }>;
 }) {
   const { id } = await params;
-  const { order = "asc", type = "", src = "" } = await searchParams;
+  const { order = "desc", type = "", src = "" } = await searchParams;
 
   const { data: m } = await db().from("members").select("*").eq("stripe_customer_id", id).maybeSingle();
   if (!m) notFound();
   const member = m as Member;
 
   let q = db().from("events").select("*").eq("stripe_customer_id", id)
-    .order("occurred_at", { ascending: order !== "desc" }).order("source").limit(5000);
+    .order("occurred_at", { ascending: order === "asc" }).order("source").limit(5000);
   if (type) q = q.eq("event_type", type);
   if (src) q = q.eq("source", src);
   const { data: evData } = await q;
@@ -52,6 +71,8 @@ export default async function MemberPage({
   }
   const base = `/member/${id}`;
   const link = (o: string, t: string, sr: string = src) => `${base}?order=${o}${t ? `&type=${encodeURIComponent(t)}` : ""}${sr ? `&src=${encodeURIComponent(sr)}` : ""}`;
+
+  let lastMonth = "";
 
   return (
     <>
@@ -78,52 +99,76 @@ export default async function MemberPage({
         {member.exclude_reason && <div><span>Excluded from Phase 1</span>{member.exclude_reason}</div>}
       </div>
       {member.notes && <p className="muted" style={{ marginTop: 12 }}>Note: {member.notes}</p>}
-      {member.stripe_sync_error && <p className="flag">Last Stripe sync failed: {member.stripe_sync_error}</p>}
 
-      <h2>Billing timeline ({events.length} events)</h2>
+      <h2>Billing history ({events.length})</h2>
       <div className="filters">
         <a className={!src ? "on" : ""} href={link(order, type, "")}>All sources</a>
         {[...srcCounts.entries()].sort().map(([sname, n]) => (
-          <a key={sname} className={src === sname ? "on" : ""} href={link(order, type, sname)}>{sname} ({n})</a>
+          <a key={sname} className={src === sname ? "on" : ""} href={link(order, type, sname)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="chip-icon" src={icon(sname)} alt="" /> {sname} ({n})
+          </a>
         ))}
+        <span style={{ flex: 1 }} />
+        <a href={link(order === "asc" ? "desc" : "asc", type)}>{order === "asc" ? "Oldest first ↑" : "Newest first ↓"}</a>
       </div>
       <div className="filters">
         <a className={!type ? "on" : ""} href={link(order, "")}>All events</a>
         {[...typeCounts.entries()].sort().map(([t, n]) => (
           <a key={t} className={type === t ? "on" : ""} href={link(order, t)}>{t} ({n})</a>
         ))}
-        <span style={{ flex: 1 }} />
-        <a href={link(order === "desc" ? "asc" : "desc", type)}>{order === "desc" ? "Newest first ↓" : "Oldest first ↑"}</a>
       </div>
 
-      <div className="panel" style={{ overflowX: "auto" }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Occurred (ET)</th><th>Event</th><th>Description</th><th className="num">Amount</th>
-              <th>Requested</th><th>Approved</th><th>Executed</th><th>Source</th><th>Related IDs</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.map((e) => (
-              <tr key={e.event_id}>
-                <td className="when">{fmtET(e.occurred_at)}</td>
-                <td><span className={`tag ${TYPE_CLASS[e.event_type] || ""}`}>{e.event_type}</span></td>
-                <td className="desc">{e.description}{e.notes && <div className="flag">⚑ {e.notes}</div>}</td>
-                <td className="num">{e.event_type === "Refund" && e.amount != null ? `−${fmtMoney(e.amount)}` : fmtMoney(e.amount)}</td>
-                <td>{e.requested_by || <span className="muted">—</span>}</td>
-                <td>{e.approved_by || <span className="muted">—</span>}</td>
-                <td>{e.executed_by || <span className="muted">—</span>}</td>
-                <td className="src">{e.source_record ? <a href={e.source_record} target="_blank" rel="noreferrer">{e.source} ↗</a> : e.source}</td>
-                <td className="ids">{e.related_ids}</td>
-              </tr>
-            ))}
-            {!events.length && <tr><td colSpan={9} className="empty">No events loaded yet for this member.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <p className="sub" style={{ marginTop: 12 }}>
-        Amounts come from Stripe only. Who requested, approved and executed each change will come from ClickUp and Freshdesk once those sources are connected.
+      <ol className="ladder">
+        {events.map((e) => {
+          const month = monthKey(e.occurred_at);
+          const showMonth = month !== lastMonth;
+          lastMonth = month;
+          const s = SOURCES[e.source];
+          const people = [
+            e.requested_by && ["Requested by", e.requested_by],
+            e.approved_by && ["Approved by", e.approved_by],
+            e.executed_by && ["Done by", e.executed_by],
+          ].filter(Boolean) as [string, string][];
+          return (
+            <li key={e.event_id}>
+              {showMonth && <div className="month">{month}</div>}
+              <div className="rung">
+                <div className="node" style={{ borderColor: s?.color || "var(--line-strong)" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={icon(e.source)} alt={e.source} title={e.source} />
+                </div>
+                <div className="step panel">
+                  <div className="step-head">
+                    <span className={`tag ${TYPE_CLASS[e.event_type] || ""}`}>{e.event_type}</span>
+                    <span className="src" style={{ color: s?.color }}>{e.source}</span>
+                    <span className="when">{fmtET(e.occurred_at)}</span>
+                    {e.amount != null && (
+                      <span className={`amt ${e.event_type === "Refund" ? "neg" : e.event_type === "Payment failed" ? "fail" : ""}`}>
+                        {e.event_type === "Refund" ? "−" : ""}{fmtMoney(e.amount)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="step-body">{e.description}</div>
+                  {people.length > 0 && (
+                    <div className="people">
+                      {people.map(([k, v]) => <span key={k}><em>{k}</em> {v}</span>)}
+                    </div>
+                  )}
+                  {e.notes && <div className="flag">⚑ {e.notes}</div>}
+                  <div className="step-foot">
+                    {e.related_ids && <span className="ids">{e.related_ids}</span>}
+                    {e.source_record && <a href={e.source_record} target="_blank" rel="noreferrer">{s?.open || "Open source"} ↗</a>}
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+        {!events.length && <li className="empty">No events loaded yet for this member.</li>}
+      </ol>
+      <p className="sub" style={{ marginTop: 16 }}>
+        Amounts come from Stripe only. Times are US Eastern. Sources are read-only: Billing HQ never changes anything in them.
       </p>
     </>
   );
