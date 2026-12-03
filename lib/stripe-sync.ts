@@ -78,7 +78,9 @@ function slimCharge(ch: any) {
   };
 }
 
-export async function buildStripeEvents(m: Member): Promise<EventRow[]> {
+export type MemberRefresh = { current_status?: string; canceled_on?: string | null; ended_on?: string | null; paused_now?: boolean };
+
+export async function buildStripeEvents(m: Member, refresh: MemberRefresh = {}): Promise<EventRow[]> {
   const s = stripe();
   const cus = m.stripe_customer_id;
   const rows: EventRow[] = [];
@@ -147,6 +149,15 @@ export async function buildStripeEvents(m: Member): Promise<EventRow[]> {
   for (const sub of subs) {
     const pid = idOf(sub.items?.data?.[0]?.price?.product);
     if (pid && !productNames.has(pid)) productNames.set(pid, await productName(pid));
+  }
+
+  // Refresh the member's current status from their tracked subscription (or latest one if none tracked)
+  const tracked = subs.find((x) => x.id === m.subscription_id) || subs[subs.length - 1];
+  if (tracked) {
+    refresh.current_status = tracked.status;
+    refresh.canceled_on = tracked.canceled_at ? iso(tracked.canceled_at).slice(0, 10) : null;
+    refresh.ended_on = tracked.ended_at ? iso(tracked.ended_at).slice(0, 10) : null;
+    refresh.paused_now = !!tracked.pause_collection;
   }
 
   subs.forEach((sub, i) => {
@@ -225,12 +236,13 @@ export async function buildStripeEvents(m: Member): Promise<EventRow[]> {
 
 async function syncOne(m: Member): Promise<{ ok: boolean; events: number; error?: string }> {
   try {
-    const rows = await buildStripeEvents(m);
+    const refresh: MemberRefresh = {};
+    const rows = await buildStripeEvents(m, refresh);
     for (let i = 0; i < rows.length; i += 500) {
       const { error } = await db().from("events").upsert(rows.slice(i, i + 500), { onConflict: "event_id" });
       if (error) throw new Error(error.message);
     }
-    await db().from("members").update({ stripe_synced_at: new Date().toISOString(), stripe_sync_error: null }).eq("stripe_customer_id", m.stripe_customer_id);
+    await db().from("members").update({ ...refresh, stripe_synced_at: new Date().toISOString(), stripe_sync_error: null, updated_at: new Date().toISOString() }).eq("stripe_customer_id", m.stripe_customer_id);
     return { ok: true, events: rows.length };
   } catch (e: any) {
     const msg = String(e?.message || e).slice(0, 500);
