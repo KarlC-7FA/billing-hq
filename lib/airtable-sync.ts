@@ -47,7 +47,10 @@ export async function runAirtableSync(preloaded?: any[]) {
     const byEmail = new Map<string, any>(), byName = new Map<string, any>();
     for (const m of members || []) { if (m.email) byEmail.set(m.email.toLowerCase().trim(), m); byName.set(norm(m.member_name), m); }
 
-    const records = preloaded ?? (await fetchAll());
+    const all = preloaded ?? (await fetchAll());
+    // A member can have more than one Airtable record: prefer the Active one, then the latest start date
+    const rank = (r: any) => (val(r.fields?.[F.status]) === "Active" ? "1" : "0") + (val(r.fields?.[F.startDate]) || "");
+    const records = [...all].sort((a, b) => rank(b).localeCompare(rank(a)));
     const events: any[] = [];
     let matched = 0;
     const seen = new Set<string>();
@@ -91,7 +94,7 @@ export async function runAirtableSync(preloaded?: any[]) {
     }
     await db().from("sources").update({ connected: true, last_synced_at: new Date().toISOString() }).eq("source", "Airtable");
     if (run) await db().from("sync_runs").update({ finished_at: new Date().toISOString(), status: "success", rows_upserted: events.length }).eq("id", run.id);
-    return { airtableRecords: records.length, matchedMembers: matched, events: events.length };
+    return { airtableRecords: all.length, matchedMembers: matched, events: events.length };
   } catch (e: any) {
     const msg = String(e?.message || e).slice(0, 500);
     if (run) await db().from("sync_runs").update({ finished_at: new Date().toISOString(), status: "error", error: msg }).eq("id", run.id);
