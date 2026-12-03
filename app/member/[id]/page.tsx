@@ -142,7 +142,7 @@ export default async function MemberPage({
                   <div className="step-head">
                     <span className={`tag ${TYPE_CLASS[e.event_type] || ""}`}>{e.event_type}</span>
                     <span className="src" style={{ color: s?.color }}>{e.source}</span>
-                    <span className="when">{fmtET(e.occurred_at)}</span>
+                    <span className="when">{e.source === "Billing Recon" || e.source === "Cancellation Tracking" ? fmtDate(new Date(e.occurred_at).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) + " (date only)" : fmtET(e.occurred_at)}</span>
                     {e.amount != null && (
                       <span className={`amt ${e.event_type === "Refund" ? "neg" : e.event_type === "Payment failed" ? "fail" : ""}`}>
                         {e.event_type === "Refund" ? "−" : ""}{fmtMoney(e.amount)}
