@@ -76,8 +76,11 @@ async function billingRecon(find: Awaited<ReturnType<typeof memberIndex>>) {
     matched++;
     const type = clean(r[iType]) || "Billing issue";
     const ticket = clean(r[iTicket]);
-    const notes = [clean(r[iNotes]), clean(r[iExtra]), clean(r[iInitial]) ? `initial: ${clean(r[iInitial])}` : ""].filter(Boolean).join("; ");
-    const amount = clean(r[iAmount]);
+    // The unlabeled column next to the issue type usually holds the amount (e.g. 850); otherwise a short note
+    const extra = clean(r[iExtra]);
+    const extraIsAmount = /^\$?\d[\d,]*(\.\d+)?$/.test(extra);
+    const notes = [clean(r[iNotes]), extraIsAmount ? "" : extra, clean(r[iInitial]) ? `initial: ${clean(r[iInitial])}` : ""].filter(Boolean).join("; ");
+    const amount = clean(r[iAmount]) || (extraIsAmount ? (extra.startsWith("$") ? extra : `$${extra}`) : "");
     const key = hash(r[iDate], r[iEmail] || r[iName], ticket, type);
     const base = { stripe_customer_id: m.stripe_customer_id, member_name: m.member_name, source: "Billing Recon", source_record: RECON_URL, amount: null, related_ids: ticket ? `Ticket ${ticket}` : null, requested_by: null, approved_by: null, executed_by: null };
     out.push({
