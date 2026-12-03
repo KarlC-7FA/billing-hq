@@ -33,6 +33,7 @@ export type Member = {
   notes: string | null;
   stripe_synced_at: string | null;
   stripe_sync_error: string | null;
+  airtable: Record<string, any> | null;
 };
 
 export type BillingEvent = {

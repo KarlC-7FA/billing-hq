@@ -99,6 +99,21 @@ export default async function MemberPage({
         {member.exclude_reason && <div><span>Excluded from Phase 1</span>{member.exclude_reason}</div>}
       </div>
       {member.notes && <p className="muted" style={{ marginTop: 12 }}>Note: {member.notes}</p>}
+      {member.airtable && (
+        <>
+          <h2>Member Health Tracker (Airtable, current)</h2>
+          <div className="panel grid">
+            <div><span>Membership type</span>{member.airtable.membership_type || "—"}</div>
+            <div><span>Status</span>{member.airtable.status || "—"}</div>
+            <div><span>Traffic light</span>{member.airtable.traffic_light || "—"}</div>
+            <div><span>Billing amount (Airtable)</span>{member.airtable.billing_amount != null ? fmtMoney(member.airtable.billing_amount) : "—"}</div>
+            <div><span>Coach</span>{member.airtable.coach || "—"}</div>
+            {member.airtable.who_canceled && <div><span>Who canceled</span>{member.airtable.who_canceled}</div>}
+            {member.airtable.health_update && <div style={{ gridColumn: "1 / -1" }}><span>Most recent health update</span>{member.airtable.health_update}</div>}
+          </div>
+          <p className="sub" style={{ marginTop: 6 }}>Airtable keeps only the current value, so these are a snapshot, not history. Stripe is the true amount.</p>
+        </>
+      )}
 
       <h2>Billing history ({events.length})</h2>
       <div className="filters">
@@ -142,7 +157,7 @@ export default async function MemberPage({
                   <div className="step-head">
                     <span className={`tag ${TYPE_CLASS[e.event_type] || ""}`}>{e.event_type}</span>
                     <span className="src" style={{ color: s?.color }}>{e.source}</span>
-                    <span className="when">{e.source === "Billing Recon" || e.source === "Cancellation Tracking" ? fmtDate(new Date(e.occurred_at).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) + " (date only)" : fmtET(e.occurred_at)}</span>
+                    <span className="when">{e.source === "Billing Recon" || e.source === "Cancellation Tracking" || e.source === "Airtable" ? fmtDate(new Date(e.occurred_at).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) + " (date only)" : fmtET(e.occurred_at)}</span>
                     {e.amount != null && (
                       <span className={`amt ${e.event_type === "Refund" ? "neg" : e.event_type === "Payment failed" ? "fail" : ""}`}>
                         {e.event_type === "Refund" ? "−" : ""}{fmtMoney(e.amount)}
