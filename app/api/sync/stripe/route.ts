@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runStripeSync } from "@/lib/stripe-sync";
+import { authorized } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -7,10 +8,7 @@ export const maxDuration = 300;
 // Triggered daily by Vercel Cron (Authorization: Bearer CRON_SECRET) or manually with ?secret=.
 // Read-only toward Stripe; writes only to the Billing HQ database.
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
-  const given = auth?.startsWith("Bearer ") ? auth.slice(7) : req.nextUrl.searchParams.get("secret");
-  if (!secret || given !== secret) {
+  if (!authorized(req)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const only = req.nextUrl.searchParams.get("customer") || undefined;

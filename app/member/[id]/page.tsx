@@ -23,10 +23,10 @@ export default async function MemberPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ order?: string; type?: string }>;
+  searchParams: Promise<{ order?: string; type?: string; src?: string }>;
 }) {
   const { id } = await params;
-  const { order = "asc", type = "" } = await searchParams;
+  const { order = "asc", type = "", src = "" } = await searchParams;
 
   const { data: m } = await db().from("members").select("*").eq("stripe_customer_id", id).maybeSingle();
   if (!m) notFound();
@@ -35,20 +35,23 @@ export default async function MemberPage({
   let q = db().from("events").select("*").eq("stripe_customer_id", id)
     .order("occurred_at", { ascending: order !== "desc" }).order("source").limit(5000);
   if (type) q = q.eq("event_type", type);
+  if (src) q = q.eq("source", src);
   const { data: evData } = await q;
   const events = (evData || []) as BillingEvent[];
 
-  const { data: allTypes } = await db().from("events").select("event_type, amount").eq("stripe_customer_id", id).limit(5000);
+  const { data: allTypes } = await db().from("events").select("event_type, amount, source").eq("stripe_customer_id", id).limit(5000);
   const typeCounts = new Map<string, number>();
+  const srcCounts = new Map<string, number>();
   let paid = 0, refunded = 0, failed = 0;
-  for (const e of (allTypes || []) as { event_type: string; amount: number | null }[]) {
+  for (const e of (allTypes || []) as { event_type: string; amount: number | null; source: string }[]) {
+    srcCounts.set(e.source, (srcCounts.get(e.source) || 0) + 1);
     typeCounts.set(e.event_type, (typeCounts.get(e.event_type) || 0) + 1);
     if (e.event_type === "Payment succeeded") paid += Number(e.amount || 0);
     if (e.event_type === "Refund") refunded += Number(e.amount || 0);
     if (e.event_type === "Payment failed") failed++;
   }
   const base = `/member/${id}`;
-  const link = (o: string, t: string) => `${base}?order=${o}${t ? `&type=${encodeURIComponent(t)}` : ""}`;
+  const link = (o: string, t: string, sr: string = src) => `${base}?order=${o}${t ? `&type=${encodeURIComponent(t)}` : ""}${sr ? `&src=${encodeURIComponent(sr)}` : ""}`;
 
   return (
     <>
@@ -79,7 +82,13 @@ export default async function MemberPage({
 
       <h2>Billing timeline ({events.length} events)</h2>
       <div className="filters">
-        <a className={!type ? "on" : ""} href={link(order, "")}>All</a>
+        <a className={!src ? "on" : ""} href={link(order, type, "")}>All sources</a>
+        {[...srcCounts.entries()].sort().map(([sname, n]) => (
+          <a key={sname} className={src === sname ? "on" : ""} href={link(order, type, sname)}>{sname} ({n})</a>
+        ))}
+      </div>
+      <div className="filters">
+        <a className={!type ? "on" : ""} href={link(order, "")}>All events</a>
         {[...typeCounts.entries()].sort().map(([t, n]) => (
           <a key={t} className={type === t ? "on" : ""} href={link(order, t)}>{t} ({n})</a>
         ))}

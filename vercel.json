@@ -1,4 +1,8 @@
 {
   "regions": ["syd1"],
-  "crons": [{ "path": "/api/sync/stripe", "schedule": "0 19 * * *" }]
+  "crons": [
+    { "path": "/api/sync/stripe", "schedule": "0 19 * * *" },
+    { "path": "/api/sync/clickup", "schedule": "10 19 * * *" },
+    { "path": "/api/sync/freshdesk", "schedule": "20 19 * * *" }
+  ]
 }
