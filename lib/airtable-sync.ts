@@ -39,7 +39,7 @@ async function fetchAll(): Promise<any[]> {
   return out;
 }
 
-export async function runAirtableSync() {
+export async function runAirtableSync(preloaded?: any[]) {
   const { data: run } = await db().from("sync_runs").insert({ source: "Airtable" }).select("id").single();
   try {
     const { data: members, error } = await db().from("members").select("stripe_customer_id, member_name, email");
@@ -47,7 +47,7 @@ export async function runAirtableSync() {
     const byEmail = new Map<string, any>(), byName = new Map<string, any>();
     for (const m of members || []) { if (m.email) byEmail.set(m.email.toLowerCase().trim(), m); byName.set(norm(m.member_name), m); }
 
-    const records = await fetchAll();
+    const records = preloaded ?? (await fetchAll());
     const events: any[] = [];
     let matched = 0;
     const seen = new Set<string>();
