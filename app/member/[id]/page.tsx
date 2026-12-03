@@ -10,7 +10,7 @@ const TYPE_CLASS: Record<string, string> = {
   Refund: "warn",
   Signup: "info",
   "Plan change": "info",
-  "Cancellation processed": "bad",
+  "Cancellation processed": "red",
   "Cancellation request": "warn",
   "Cancellation approved": "warn",
   Pause: "warn",
@@ -52,7 +52,8 @@ export default async function MemberPage({
 
   return (
     <>
-      <p><a href="/">← All members</a></p>
+      <a className="back" href="/">← All members</a>
+      <div className="eyebrow">{member.product}{member.current_status ? ` · ${member.current_status}` : ""}</div>
       <h1>{member.member_name}</h1>
       <p className="muted">
         {member.email} · {member.stripe_customer_id} ·{" "}
@@ -73,7 +74,7 @@ export default async function MemberPage({
         {member.ghl_managed_sub && <div><span>Subscription</span>Managed through GHL</div>}
         {member.exclude_reason && <div><span>Excluded from Phase 1</span>{member.exclude_reason}</div>}
       </div>
-      {member.notes && <p className="muted" style={{ marginTop: 10 }}>Note: {member.notes}</p>}
+      {member.notes && <p className="muted" style={{ marginTop: 12 }}>Note: {member.notes}</p>}
       {member.stripe_sync_error && <p className="flag">Last Stripe sync failed: {member.stripe_sync_error}</p>}
 
       <h2>Billing timeline ({events.length} events)</h2>
@@ -105,14 +106,14 @@ export default async function MemberPage({
                 <td>{e.approved_by || <span className="muted">—</span>}</td>
                 <td>{e.executed_by || <span className="muted">—</span>}</td>
                 <td>{e.source_record ? <a href={e.source_record} target="_blank" rel="noreferrer">{e.source} ↗</a> : e.source}</td>
-                <td className="muted" style={{ fontSize: 12 }}>{e.related_ids}</td>
+                <td className="sub">{e.related_ids}</td>
               </tr>
             ))}
             {!events.length && <tr><td colSpan={9} className="empty">No events loaded yet for this member.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
+      <p className="sub" style={{ marginTop: 12 }}>
         Amounts come from Stripe only. Who requested, approved and executed each change will come from ClickUp and Freshdesk once those sources are connected.
       </p>
     </>

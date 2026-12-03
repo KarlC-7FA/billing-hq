@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 function statusTag(s: string | null) {
   const v = (s || "").toLowerCase();
-  const cls = v === "active" ? "good" : v === "past_due" ? "bad" : v === "canceled" ? "" : "warn";
+  const cls = v === "active" ? "good" : v === "past_due" ? "bad" : v === "canceled" ? "red" : "warn";
   return <span className={`tag ${cls}`}>{s || "unknown"}</span>;
 }
 
@@ -32,6 +32,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
 
   return (
     <>
+      <div className="eyebrow">Open the Books · Phase 1</div>
       <h1>Find a member</h1>
       <p className="muted">Search by name, email, or Stripe customer ID (cus_…). Members active as of Oct 1, 2026.</p>
 
@@ -42,10 +43,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
       </form>
 
       <div className="stats">
-        <div className="panel stat"><span className="muted">Members shown</span><b>{members.length}</b></div>
-        <div className="panel stat"><span className="muted">Events loaded</span><b>{(counts.count ?? 0).toLocaleString()}</b></div>
-        <div className="panel stat"><span className="muted">Stripe last synced</span><b style={{ fontSize: 14 }}>{stripe?.last_synced_at ? fmtET(stripe.last_synced_at) : "Not yet"}</b></div>
-        <div className="panel stat"><span className="muted">Sources connected</span><b>{(src.data || []).filter((s: any) => s.connected).length} of {(src.data || []).length}</b></div>
+        <div className="panel stat"><span className="k">Members shown</span><b>{members.length}</b></div>
+        <div className="panel stat"><span className="k">Events loaded</span><b>{(counts.count ?? 0).toLocaleString()}</b></div>
+        <div className="panel stat"><span className="k">Stripe last synced</span><b className="small">{stripe?.last_synced_at ? fmtET(stripe.last_synced_at) : "Not yet"}</b></div>
+        <div className="panel stat"><span className="k">Sources connected</span><b>{(src.data || []).filter((s: any) => s.connected).length} of {(src.data || []).length}</b></div>
       </div>
 
       <div className="filters">
@@ -54,7 +55,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         ))}
       </div>
 
-      <div className="panel">
+      <div className="panel" style={{ overflow: "hidden" }}>
         <table>
           <thead>
             <tr><th>Member</th><th>Email</th><th>Product</th><th>Status now</th><th className="num">List price</th><th>Flags</th></tr>
@@ -62,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
           <tbody>
             {members.map((m) => (
               <tr key={m.stripe_customer_id}>
-                <td><a href={`/member/${m.stripe_customer_id}`}>{m.member_name}</a><div className="muted" style={{ fontSize: 12 }}>{m.stripe_customer_id}</div></td>
+                <td><a className="name" href={`/member/${m.stripe_customer_id}`}>{m.member_name}</a><div className="sub">{m.stripe_customer_id}</div></td>
                 <td>{m.email}</td>
                 <td>{m.product}</td>
                 <td>{statusTag(m.current_status)}</td>
