@@ -153,3 +153,7 @@ td.src { white-space: nowrap; }
 .step-foot a { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .step-foot a:hover { color: var(--brand-red); }
 .filters a { display: inline-flex; align-items: center; gap: 6px; }
+
+.btn-sm { display: inline-block; padding: 6px 12px; border-radius: 7px; background: var(--action); color: var(--on-action) !important; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.btn-sm:hover { filter: brightness(1.1); }
+td a.name { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }

@@ -58,7 +58,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
       <div className="panel" style={{ overflow: "hidden" }}>
         <table>
           <thead>
-            <tr><th>Member</th><th>Email</th><th>Product</th><th>Status now</th><th className="num">List price</th><th>Flags</th></tr>
+            <tr><th>Member</th><th>Email</th><th>Product</th><th>Status now</th><th className="num">List price</th><th>Flags</th><th></th></tr>
           </thead>
           <tbody>
             {members.map((m) => (
@@ -74,9 +74,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                   {m.exclude_reason && <span className="tag">Excluded</span>}{" "}
                   {m.stripe_sync_error && <span className="tag bad">Sync error</span>}
                 </td>
+                <td style={{ textAlign: "right" }}><a className="btn-sm" href={`/member/${m.stripe_customer_id}`}>View history →</a></td>
               </tr>
             ))}
-            {!members.length && <tr><td colSpan={6} className="empty">No members match “{q}”.</td></tr>}
+            {!members.length && <tr><td colSpan={7} className="empty">No members match “{q}”.</td></tr>}
           </tbody>
         </table>
       </div>
