@@ -3,6 +3,8 @@
   "crons": [
     { "path": "/api/sync/stripe", "schedule": "0 19 * * *" },
     { "path": "/api/sync/clickup", "schedule": "10 19 * * *" },
-    { "path": "/api/sync/freshdesk", "schedule": "20 19 * * *" }
+    { "path": "/api/sync/freshdesk", "schedule": "20 19 * * *" },
+    { "path": "/api/sync/freshdesk?backfill=1", "schedule": "*/5 17 3 12 *" },
+    { "path": "/api/sync/clickup?backfill=1", "schedule": "*/5 18 3 12 *" }
   ]
 }
