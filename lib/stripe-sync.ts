@@ -16,6 +16,15 @@ function stripe(): Stripe {
   return stripeClient;
 }
 
+// Product names are shared across members, so cache them for the life of the function.
+const productCache = new Map<string, Promise<string | null>>();
+function productName(id: string): Promise<string | null> {
+  if (!productCache.has(id)) {
+    productCache.set(id, stripe().products.retrieve(id).then((p: any) => p?.name || null).catch(() => null));
+  }
+  return productCache.get(id)!;
+}
+
 type EventRow = {
   event_id: string;
   stripe_customer_id: string;
@@ -130,14 +139,21 @@ export async function buildStripeEvents(m: Member): Promise<EventRow[]> {
 
   // Subscriptions: start, plan changes, cancellations
   const subs = (await s.subscriptions
-    .list({ customer: cus, status: "all", limit: 100, expand: ["data.items.data.price.product"] } as any)
+    .list({ customer: cus, status: "all", limit: 100 } as any)
     .autoPagingToArray({ limit: 1000 })) as any[];
   subs.sort((a, b) => a.created - b.created);
+
+  const productNames = new Map<string, string | null>();
+  for (const sub of subs) {
+    const pid = idOf(sub.items?.data?.[0]?.price?.product);
+    if (pid && !productNames.has(pid)) productNames.set(pid, await productName(pid));
+  }
 
   subs.forEach((sub, i) => {
     const item = sub.items?.data?.[0];
     const price = item?.price;
-    const product = typeof price?.product === "object" ? price.product?.name : null;
+    const pid = idOf(price?.product);
+    const product = pid ? productNames.get(pid) : null;
     const name = product || price?.nickname || "Subscription";
     const interval = price?.recurring?.interval ? `/${price.recurring.interval === "month" ? "mo" : price.recurring.interval}` : "";
     const priceText = price?.unit_amount != null ? `${usd(price.unit_amount * (item?.quantity || 1), price.currency)}${interval}` : "";
